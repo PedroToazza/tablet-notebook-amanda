@@ -6,7 +6,7 @@ import kotlin.math.max
 /**
  * For capacitive pens reported as fingers (measured on Lenovo TB311FU: pressure always 1,
  * orientation 0, area saturating at ~11.8px for pen and hand alike).
- * 1. Contacts that never reach 75% of the pen area are discarded on lift.
+ * 1. Contacts that never reach 62% of the pen area are discarded on lift.
  * 2. Among simultaneous contacts, the pen is the one furthest up and towards the writing side.
  */
 class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boolean = true) {
@@ -26,7 +26,7 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
         if (tool == 5) c.system = true
     }
 
-    private fun confirmed(c: Contact) = c.stylus || c.major >= penBaseline * 0.75f
+    private fun confirmed(c: Contact) = c.stylus || c.major >= penBaseline * 0.62f
     private fun score(c: Contact) = (if (rightHanded) c.x else -c.x) + c.y
 
     /** Call once after updating every pointer of an event. */

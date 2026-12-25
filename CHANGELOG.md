@@ -9,3 +9,5 @@
 - Toque descartado não bloqueia mais a caneta; área de apoio de mão; tela cheia sem gestos nas bordas; borracha com alcance maior.
 ## 0.5
 - Rotação e rolagem, menos atraso, apoio mais firme, teste guiado.
+## 0.6
+- Aceita toques mais leves (62% da área da caneta); no Diagnóstico nenhum ponto isolado é descartado.

@@ -104,7 +104,7 @@ class PadView(context: Context) : View(context) {
 
     private fun finish(id: Int, canceled: Boolean) {
         ignored.remove(id)
-        val keep = engine.lift(id, canceled, ink = id !in erasing)
+        val keep = engine.lift(id, canceled, ink = id !in erasing && !diagnostics)
         val stroke = drawing.remove(id)
         val hit = erasing.remove(id)
         if (!keep) return

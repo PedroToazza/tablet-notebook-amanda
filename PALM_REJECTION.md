@@ -23,3 +23,6 @@ Relato "a caneta não escreve ao voltar": não explicado pelo registro. Verifica
 
 ## Correção 0.4
 Um contato só continua bloqueando outros se a marca dele for aceita. A área de apoio ignora toques iniciados na parte de baixo da tela.
+
+## Filtro de palma do Android (TB311FU)
+Ativado via device_config, ficou instável (resolução 0, contadores negativos, muitos cancelamentos). Não usar.
