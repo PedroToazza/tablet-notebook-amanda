@@ -3,8 +3,8 @@ on:
   push: { branches: [main, dev] }
   pull_request:
   workflow_dispatch:
-    inputs:
-      publish_r2: { description: Publicar no R2, type: boolean, default: false }
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,21 +26,8 @@ jobs:
       - run: cp app/build/outputs/apk/debug/app-debug.apk amanda-notebook.apk
       - uses: actions/upload-artifact@v4
         with: { name: 'amanda-notebook-${{ github.run_number }}', path: amanda-notebook.apk }
-      - name: Publicar no R2
-        if: inputs.publish_r2
+      - name: Publicar no GitHub Releases
+        if: github.event_name != 'pull_request' && env.KEYSTORE_B64 != ''
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          BUCKET: ${{ secrets.R2_BUCKET }}
-          PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
-        run: |
-          test -n "$KEYSTORE_B64" || { echo "Configure a assinatura antes de publicar"; exit 1; }
-          SHA=$(sha256sum amanda-notebook.apk | cut -d' ' -f1)
-          jq -n --arg v "0.1.$GITHUB_RUN_NUMBER" --argjson c "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" \
-            --arg u "$PUBLIC_URL/amanda-notebook.apk" --arg s "$SHA" --arg n "$(git log -1 --pretty=%s)" \
-            '{version:$v,versionCode:$c,date:$d,url:$u,sha256:$s,changes:$n}' > latest.json
-          for f in amanda-notebook.apk latest.json; do
-            aws s3 cp "$f" "s3://$BUCKET/$f" --endpoint-url "$ENDPOINT"
-          done
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v0.1.$GITHUB_RUN_NUMBER" amanda-notebook.apk --target "$GITHUB_SHA" --title "Teste 0.1.$GITHUB_RUN_NUMBER" --notes "$(git log -1 --pretty=%s)"

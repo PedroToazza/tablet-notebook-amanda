@@ -1,3 +1,5 @@
 # Changelog
+## 0.2
+- Rejeição de palma por posição, caneta, marca-texto, borracha, desfazer/refazer, salvamento automático, releases.
 ## 0.1
-- Tela de diagnóstico, rejeição inicial, exportação CSV, workflow de APK.
+- Diagnóstico de toque.

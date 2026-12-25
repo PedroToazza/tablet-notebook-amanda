@@ -1,5 +1,17 @@
 # Rejeição de palma
-Sinais atuais: tool type, cancelamento do Android, área relativa à caneta calibrada, deslocamento.
-Palma é definitiva por contato e remove só o traço daquele contato.
-Limite: se a tela não informar área, ou caneta e palma parecerem iguais, este algoritmo não as distingue.
-Os limiares (1,4x e 2x) são hipóteses, a validar com o CSV do tablet.
+
+## Dados do Lenovo TB311FU (Android SDK 36)
+Caneta e mão chegam como dedo. Pressão sempre 1, orientação 0. A área satura em ~11,8 px nos dois casos.
+Área grande não identifica a palma neste aparelho.
+
+## Regras
+1. Contato que nunca atinge 75% da área da caneta (11,3 px) é descartado ao levantar.
+2. Entre contatos simultâneos, vence o mais acima e à esquerda (destro) ou à direita (canhoto).
+3. Contato parado há mais de 0,7 s não vence um em movimento.
+
+## Replay da coleta inicial
+Só caneta: 41 de 41 traços mantidos. Só palma: 20 de 25 descartados. Ambos: 59 de 84 descartados, palavras preservadas na inspeção visual.
+As regras foram criadas com estes mesmos dados; falta validar com nova coleta.
+
+## Limites
+Um toque isolado e forte da mão é indistinguível da caneta.

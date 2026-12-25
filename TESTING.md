@@ -1,6 +1,5 @@
 # Teste no tablet
-Toque em "Teste" para rotular cada etapa:
-1. caneta: só a caneta, linhas lentas, rápidas e palavras (calibra a base).
-2. palma: só a mão apoiada, em várias posições.
-3. ambos: escreva com a mão apoiada.
-Depois, "Exportar CSV" e envie o arquivo.
+1. Escreva uma página inteira com a mão apoiada.
+2. Anote riscos indesejados e traços que sumiram.
+3. Teste borracha, desfazer, e feche e abra o app.
+4. Se algo falhar, repita e use "Exportar CSV".
