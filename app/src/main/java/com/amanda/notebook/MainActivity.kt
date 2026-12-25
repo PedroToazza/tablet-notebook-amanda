@@ -25,6 +25,7 @@ class MainActivity : Activity() {
         cycle("", listOf("Caneta" to Tool.PEN, "Marca-texto" to Tool.MARKER, "Borracha" to Tool.ERASER)) { pad.tool = it }
         cycle("Cor: ", listOf("grafite" to Theme.INK, "azul" to Theme.BLUE, "vinho" to Theme.WINE, "verde" to Theme.SAGE)) { pad.color = it }
         cycle("Traço: ", listOf("médio" to 4f, "grosso" to 8f, "fino" to 2f)) { pad.penWidth = it }
+        cycle("Apoio: ", listOf("não" to 0f, "pequeno" to 0.33f, "médio" to 0.5f, "grande" to 0.66f)) { pad.guard = it; pad.invalidate() }
         button("Desfazer") { pad.undo() }
         button("Refazer") { pad.redo() }
         button("Limpar") { pad.clear() }
@@ -40,6 +41,13 @@ class MainActivity : Activity() {
             addView(HorizontalScrollView(context).apply { setBackgroundColor(Theme.SAGE); addView(bar) })
             addView(pad, LinearLayout.LayoutParams(-1, 0, 1f))
         })
+    }
+
+    @Suppress("DEPRECATION") // full screen keeps system gestures away from the resting hand
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
     }
 
     private fun hand() = if (pad.engine.rightHanded) "Mão: direita" else "Mão: esquerda"

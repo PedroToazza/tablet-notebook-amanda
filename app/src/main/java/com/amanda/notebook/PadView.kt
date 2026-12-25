@@ -39,6 +39,8 @@ class PadView(context: Context) : View(context) {
     var color = Theme.INK
     var penWidth = 4f
     var diagnostics = false
+    var guard = 0f // fraction of the page, from the bottom, ignored for the resting hand
+    private val ignored = HashSet<Int>()
 
     private val strokes = ArrayList<Stroke>()
     private val drawing = HashMap<Int, Stroke>()
@@ -92,10 +94,11 @@ class PadView(context: Context) : View(context) {
 
     private fun erase(id: Int, x: Float, y: Float) {
         val hit = erasing.getOrPut(id) { HashSet() }
-        strokes.forEach { s -> if (s.points.any { hypot(it.x - x, it.y - y) < 16f }) hit.add(s) }
+        strokes.forEach { s -> if (s.points.any { hypot(it.x - x, it.y - y) < 28f }) hit.add(s) }
     }
 
     private fun finish(id: Int, canceled: Boolean) {
+        ignored.remove(id)
         val keep = engine.lift(id, canceled, ink = id !in erasing)
         val stroke = drawing.remove(id)
         val hit = erasing.remove(id)
@@ -107,7 +110,7 @@ class PadView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val action = e.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
-            requestUnbufferedDispatch(e); engine.reset(); drawing.clear(); erasing.clear()
+            requestUnbufferedDispatch(e); engine.reset(); drawing.clear(); erasing.clear(); ignored.clear()
         }
         for (h in 0..e.historySize) {
             val now = h == e.historySize
@@ -119,6 +122,8 @@ class PadView(context: Context) : View(context) {
                 val major = if (now) e.getTouchMajor(i) else e.getHistoricalTouchMajor(i, h)
                 val down = i == e.actionIndex &&
                     (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
+                if (down && guard > 0 && y > height * (1 - guard)) ignored.add(id)
+                if (id in ignored) continue
                 if (down && tool != Tool.ERASER) drawing[id] = newStroke()
                 engine.update(id, e.getToolType(i), x, y, major, time)
                 drawing[id]?.add(x, y)
@@ -137,6 +142,10 @@ class PadView(context: Context) : View(context) {
         return true
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
+    }
+
     private fun draw(c: Canvas, s: Stroke, faded: Boolean) {
         paint.color = s.color; paint.strokeWidth = s.width
         if (faded) paint.alpha = 50
@@ -148,6 +157,16 @@ class PadView(context: Context) : View(context) {
         val pending = erasing.filterKeys { !engine.isPalm(it) }.values.flatten().toSet()
         strokes.forEach { draw(c, it, it in pending) }
         drawing.forEach { (id, s) -> if (!engine.isPalm(id)) draw(c, s, false) }
+        if (guard > 0) {
+            paint.style = Paint.Style.FILL; paint.color = 0x226F8F7F
+            c.drawRect(0f, height * (1 - guard), width.toFloat(), height.toFloat(), paint)
+            paint.style = Paint.Style.STROKE
+        }
+        if (diagnostics) (drawing.keys + erasing.keys).forEach { id ->
+            val p = drawing[id]?.points?.lastOrNull() ?: return@forEach
+            paint.color = if (engine.isPalm(id)) Theme.WINE else Theme.SAGE; paint.strokeWidth = 4f
+            c.drawCircle(p.x, p.y, 40f, paint)
+        }
         if (diagnostics) c.drawText("contatos=${drawing.size + erasing.size} amostras=${log.size} traços=${strokes.size}", 16f, 30f, text)
     }
 }

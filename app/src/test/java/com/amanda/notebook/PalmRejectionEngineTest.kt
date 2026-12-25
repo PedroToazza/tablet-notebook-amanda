@@ -37,4 +37,12 @@ class PalmRejectionEngineTest {
         e.update(0, 1, 120f, 70f, 11.3f, 300)
         assertTrue(e.lift(0))
     }
+    @Test fun discardedTapReleasesThePen() {
+        val e = PalmRejectionEngine()
+        e.update(1, 1, 600f, 500f, 11.3f, 0)
+        e.update(0, 1, 100f, 100f, 11.3f, 10); e.resolve(10)
+        assertTrue(e.isPalm(1))
+        assertFalse(e.lift(0))
+        assertFalse(e.isPalm(1))
+    }
 }

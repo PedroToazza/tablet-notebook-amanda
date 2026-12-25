@@ -11,7 +11,9 @@ import kotlin.math.max
  */
 class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boolean = true) {
     private class Contact(val x0: Float, val y0: Float, val t0: Long, val stylus: Boolean) {
-        var x = x0; var y = y0; var t = t0; var left = x0; var top = y0; var right = x0; var bottom = y0; var major = 0f; var travel = 0f; var palm = false
+        var x = x0; var y = y0; var t = t0; var left = x0; var top = y0; var right = x0; var bottom = y0; var major = 0f; var travel = 0f; var system = false
+        var by: Contact? = null // the contact that currently beats this one
+        val palm get() = system || by != null
     }
     private val live = HashMap<Int, Contact>()
 
@@ -21,7 +23,7 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
         c.left = minOf(c.left, x); c.right = maxOf(c.right, x); c.top = minOf(c.top, y); c.bottom = maxOf(c.bottom, y)
         c.major = max(c.major, major)
         c.travel = max(c.travel, hypot(x - c.x0, y - c.y0))
-        if (tool == 5) c.palm = true
+        if (tool == 5) c.system = true
     }
 
     private fun confirmed(c: Contact) = c.stylus || c.major >= penBaseline * 0.75f
@@ -35,7 +37,10 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
         val moving = rivals.filter { now - it.t0 < 700 || it.travel > 15 }
         val winner = rivals.firstOrNull { it.stylus }
             ?: moving.ifEmpty { rivals }.minByOrNull { score(it) } ?: return
-        rivals.forEach { if (it !== winner) it.palm = true }
+        rivals.filter { it !== winner }.forEach { loser ->
+            live.values.forEach { if (it.by === loser) it.by = winner }
+            loser.by = winner
+        }
     }
 
     fun isPalm(id: Int) = live[id]?.palm == true
@@ -49,6 +54,13 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
      */
     fun lift(id: Int, canceled: Boolean = false, ink: Boolean = true): Boolean {
         val c = live.remove(id) ?: return false
+        val kept = accept(c, canceled, ink)
+        // only a mark that was really written may keep blocking other contacts
+        if (!kept) live.values.forEach { if (it.by === c) it.by = null }
+        return kept
+    }
+
+    private fun accept(c: Contact, canceled: Boolean, ink: Boolean): Boolean {
         if (canceled || c.palm || !confirmed(c)) return false
         if (!ink) return true
         val strayTap = c.travel < 6 && recent.none {

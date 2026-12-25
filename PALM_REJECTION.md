@@ -20,3 +20,6 @@ Um toque isolado e forte da mão é indistinguível da caneta.
 Nenhum traço de escrita registrado foi descartado na inspeção visual. Passavam pontos soltos da mão.
 Regra nova: toque sem movimento só vale perto de escrita recente.
 Relato "a caneta não escreve ao voltar": não explicado pelo registro. Verificar com "Local do ponteiro" do Android.
+
+## Correção 0.4
+Um contato só continua bloqueando outros se a marca dele for aceita. A área de apoio ignora toques iniciados na parte de baixo da tela.

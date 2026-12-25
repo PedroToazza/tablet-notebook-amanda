@@ -5,3 +5,5 @@
 - Diagnóstico de toque.
 ## 0.3
 - Descarta pontos soltos da mão.
+## 0.4
+- Toque descartado não bloqueia mais a caneta; área de apoio de mão; tela cheia sem gestos nas bordas; borracha com alcance maior.
