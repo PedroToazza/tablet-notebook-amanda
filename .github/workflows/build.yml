@@ -1,0 +1,46 @@
+name: APK
+on:
+  push: { branches: [main, dev] }
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_r2: { description: Publicar no R2, type: boolean, default: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Assinatura
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/a.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/a.jks" >> "$GITHUB_ENV"
+      - run: gradle testDebugUnitTest lintDebug assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk amanda-notebook.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: 'amanda-notebook-${{ github.run_number }}', path: amanda-notebook.apk }
+      - name: Publicar no R2
+        if: inputs.publish_r2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Configure a assinatura antes de publicar"; exit 1; }
+          SHA=$(sha256sum amanda-notebook.apk | cut -d' ' -f1)
+          jq -n --arg v "0.1.$GITHUB_RUN_NUMBER" --argjson c "$GITHUB_RUN_NUMBER" --arg d "$(date -u +%FT%TZ)" \
+            --arg u "$PUBLIC_URL/amanda-notebook.apk" --arg s "$SHA" --arg n "$(git log -1 --pretty=%s)" \
+            '{version:$v,versionCode:$c,date:$d,url:$u,sha256:$s,changes:$n}' > latest.json
+          for f in amanda-notebook.apk latest.json; do
+            aws s3 cp "$f" "s3://$BUCKET/$f" --endpoint-url "$ENDPOINT"
+          done
