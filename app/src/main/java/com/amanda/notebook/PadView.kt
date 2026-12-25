@@ -39,6 +39,10 @@ class PadView(context: Context) : View(context) {
     var color = Theme.INK
     var penWidth = 4f
     var diagnostics = false
+    var label = "" // guided test step; empty = no test
+    private var zoom = 1f
+    private var offset = 0f // page scroll, in page units
+    private var cache: Bitmap? = null
     var guard = 0f // fraction of the page, from the bottom, ignored for the resting hand
     private val ignored = HashSet<Int>()
 
@@ -56,7 +60,7 @@ class PadView(context: Context) : View(context) {
 
     init { load() }
 
-    private fun run(op: Op) { strokes.removeAll(op.removed.toSet()); strokes.addAll(op.added) }
+    private fun run(op: Op) { cache = null; strokes.removeAll(op.removed.toSet()); strokes.addAll(op.added) }
     private fun commit(op: Op) { run(op); undoStack.add(op); redoStack.clear(); save() }
     fun undo() {
         val op = undoStack.removeLastOrNull() ?: return
@@ -66,6 +70,7 @@ class PadView(context: Context) : View(context) {
         val op = redoStack.removeLastOrNull() ?: return
         run(op); undoStack.add(op); save(); invalidate()
     }
+    fun scrollPage(delta: Float) { offset = (offset + delta).coerceAtLeast(0f); cache = null; invalidate() }
     fun clear() { if (strokes.isNotEmpty()) commit(Op(emptyList(), strokes.toList())); invalidate() }
 
     private fun save() {
@@ -122,13 +127,18 @@ class PadView(context: Context) : View(context) {
                 val major = if (now) e.getTouchMajor(i) else e.getHistoricalTouchMajor(i, h)
                 val down = i == e.actionIndex &&
                     (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
-                if (down && guard > 0 && y > height * (1 - guard)) ignored.add(id)
+                if (guard > 0 && y > height * (1 - guard) && ignored.add(id)) {
+                    // a hand that enters the rest area is dropped entirely
+                    drawing.remove(id); erasing.remove(id); engine.lift(id, true)
+                }
                 if (id in ignored) continue
+                val px = x / zoom
+                val py = y / zoom + offset
                 if (down && tool != Tool.ERASER) drawing[id] = newStroke()
                 engine.update(id, e.getToolType(i), x, y, major, time)
-                drawing[id]?.add(x, y)
-                if (tool == Tool.ERASER) erase(id, x, y)
-                log.addLast("$time,$action,${e.actionIndex},$id,${e.getToolType(i)},$x,$y,$major,${e.getSize(i)},${e.getPressure(i)},${e.pointerCount},${engine.isPalm(id)},${e.flags}")
+                drawing[id]?.add(px, py)
+                if (tool == Tool.ERASER) erase(id, px, py)
+                if (diagnostics || label.isNotEmpty()) log.addLast("$time,$action,${e.actionIndex},$id,${e.getToolType(i)},$x,$y,$major,${e.getSize(i)},${e.getPressure(i)},${e.pointerCount},${engine.isPalm(id)},${e.flags},$label,${e.getTouchMinor(i)},${e.getToolMajor(i)},${e.getToolMinor(i)},${e.getOrientation(i)}")
                 if (log.size > 50000) log.removeFirst()
             }
             engine.resolve(time)
@@ -143,8 +153,11 @@ class PadView(context: Context) : View(context) {
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        zoom = w / 1200f; cache = null
         if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
     }
+
+    private fun toPage(c: Canvas) { c.scale(zoom, zoom); c.translate(0f, -offset) }
 
     private fun draw(c: Canvas, s: Stroke, faded: Boolean) {
         paint.color = s.color; paint.strokeWidth = s.width
@@ -155,8 +168,27 @@ class PadView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         c.drawColor(Theme.CREAM)
         val pending = erasing.filterKeys { !engine.isPalm(it) }.values.flatten().toSet()
-        strokes.forEach { draw(c, it, it in pending) }
-        drawing.forEach { (id, s) -> if (!engine.isPalm(id)) draw(c, s, false) }
+        if (erasing.isEmpty()) {
+            // finished strokes come from a bitmap, so a full page does not slow the pen down
+            val bitmap = cache ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { b ->
+                val bc = Canvas(b); toPage(bc); strokes.forEach { draw(bc, it, false) }; cache = b
+            }
+            c.drawBitmap(bitmap, 0f, 0f, null)
+        }
+        c.save(); toPage(c)
+        if (erasing.isNotEmpty()) strokes.forEach { draw(c, it, it in pending) }
+        drawing.forEach { (id, s) ->
+            if (engine.isPalm(id)) return@forEach
+            draw(c, s, false)
+            val n = s.points.size
+            if (n > 1) { // short prediction ahead of the pen to hide screen delay
+                val a = s.points[n - 2]; val b = s.points[n - 1]
+                c.drawLine((a.x + b.x) / 2, (a.y + b.y) / 2, b.x, b.y, paint)
+                c.drawLine(b.x, b.y, b.x + (b.x - a.x) * 1.5f, b.y + (b.y - a.y) * 1.5f, paint)
+            }
+        }
+        c.restore()
+        if (label.isNotEmpty()) c.drawText(label, 16f, 60f, text)
         if (guard > 0) {
             paint.style = Paint.Style.FILL; paint.color = 0x226F8F7F
             c.drawRect(0f, height * (1 - guard), width.toFloat(), height.toFloat(), paint)
@@ -165,7 +197,7 @@ class PadView(context: Context) : View(context) {
         if (diagnostics) (drawing.keys + erasing.keys).forEach { id ->
             val p = drawing[id]?.points?.lastOrNull() ?: return@forEach
             paint.color = if (engine.isPalm(id)) Theme.WINE else Theme.SAGE; paint.strokeWidth = 4f
-            c.drawCircle(p.x, p.y, 40f, paint)
+            c.drawCircle(p.x * zoom, (p.y - offset) * zoom, 40f, paint)
         }
         if (diagnostics) c.drawText("contatos=${drawing.size + erasing.size} amostras=${log.size} traços=${strokes.size}", 16f, 30f, text)
     }

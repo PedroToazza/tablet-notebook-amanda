@@ -7,3 +7,5 @@
 - Descarta pontos soltos da mão.
 ## 0.4
 - Toque descartado não bloqueia mais a caneta; área de apoio de mão; tela cheia sem gestos nas bordas; borracha com alcance maior.
+## 0.5
+- Rotação e rolagem, menos atraso, apoio mais firme, teste guiado.
