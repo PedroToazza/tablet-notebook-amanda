@@ -11,13 +11,14 @@ import kotlin.math.max
  */
 class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boolean = true) {
     private class Contact(val x0: Float, val y0: Float, val t0: Long, val stylus: Boolean) {
-        var x = x0; var y = y0; var t = t0; var major = 0f; var travel = 0f; var palm = false
+        var x = x0; var y = y0; var t = t0; var left = x0; var top = y0; var right = x0; var bottom = y0; var major = 0f; var travel = 0f; var palm = false
     }
     private val live = HashMap<Int, Contact>()
 
     fun update(id: Int, tool: Int, x: Float, y: Float, major: Float, time: Long) {
         val c = live.getOrPut(id) { Contact(x, y, time, tool == 2 || tool == 4) }
         c.x = x; c.y = y; c.t = time
+        c.left = minOf(c.left, x); c.right = maxOf(c.right, x); c.top = minOf(c.top, y); c.bottom = maxOf(c.bottom, y)
         c.major = max(c.major, major)
         c.travel = max(c.travel, hypot(x - c.x0, y - c.y0))
         if (tool == 5) c.palm = true
@@ -39,10 +40,24 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
 
     fun isPalm(id: Int) = live[id]?.palm == true
 
-    /** Removes the contact; false means its stroke must be discarded. */
-    fun lift(id: Int, canceled: Boolean = false): Boolean {
+    // bounding boxes of the latest accepted strokes: left, top, right, bottom
+    private val recent = ArrayDeque<FloatArray>()
+
+    /**
+     * Removes the contact; false means its stroke must be discarded.
+     * With ink = true, also drops taps far from any writing (dots of the hand).
+     */
+    fun lift(id: Int, canceled: Boolean = false, ink: Boolean = true): Boolean {
         val c = live.remove(id) ?: return false
-        return !canceled && !c.palm && confirmed(c)
+        if (canceled || c.palm || !confirmed(c)) return false
+        if (!ink) return true
+        val strayTap = c.travel < 6 && recent.none {
+            c.x > it[0] - 80 && c.x < it[2] + 80 && c.y > it[1] - 80 && c.y < it[3] + 80
+        }
+        if (strayTap) return false
+        recent.addLast(floatArrayOf(c.left, c.top, c.right, c.bottom))
+        if (recent.size > 30) recent.removeFirst()
+        return true
     }
 
     fun reset() = live.clear()

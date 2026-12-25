@@ -15,3 +15,8 @@ As regras foram criadas com estes mesmos dados; falta validar com nova coleta.
 
 ## Limites
 Um toque isolado e forte da mão é indistinguível da caneta.
+
+## Segunda coleta (0.2)
+Nenhum traço de escrita registrado foi descartado na inspeção visual. Passavam pontos soltos da mão.
+Regra nova: toque sem movimento só vale perto de escrita recente.
+Relato "a caneta não escreve ao voltar": não explicado pelo registro. Verificar com "Local do ponteiro" do Android.
