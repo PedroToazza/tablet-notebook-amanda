@@ -1,0 +1,10 @@
+<resources>
+    <string name="test_title">Testar escrita</string>
+    <string name="test_back">Voltar</string>
+    <string name="test_reset">Zerar teste</string>
+    <string name="test_guard_on">Apoio ligado</string>
+    <string name="test_guard_off">Apoio desligado</string>
+    <string name="test_instructions">Faça 10 riscos na faixa azul-clara. Mantenha a palma abaixo da faixa e levante só a ponta entre os riscos.\nO azul mostra o toque recebido. O grafite mostra a escrita. Nada aqui será salvo.</string>
+    <string name="test_summary">Inícios na faixa %1$d · Aceitos %2$d · Apoio %3$d · Palma %4$d\nFracos %5$d · Pontos isolados %6$d · Cancelados %7$d%8$s</string>
+    <string name="test_missing">" · Sem registro %1$d"</string>
+</resources>

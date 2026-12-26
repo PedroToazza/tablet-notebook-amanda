@@ -3,6 +3,8 @@ package com.amanda.notebook
 import kotlin.math.hypot
 import kotlin.math.max
 
+enum class ContactResult { KEPT, CANCELED, PALM, WEAK, STRAY_TAP, MISSING }
+
 /**
  * For capacitive pens reported as fingers (measured on Lenovo TB311FU: pressure always 1,
  * orientation 0, area saturating at ~11.8px for pen and hand alike).
@@ -52,24 +54,29 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
      * Removes the contact; false means its stroke must be discarded.
      * With ink = true, also drops taps far from any writing (dots of the hand).
      */
-    fun lift(id: Int, canceled: Boolean = false, ink: Boolean = true): Boolean {
-        val c = live.remove(id) ?: return false
-        val kept = accept(c, canceled, ink)
+    fun lift(id: Int, canceled: Boolean = false, ink: Boolean = true) =
+        finish(id, canceled, ink) == ContactResult.KEPT
+
+    fun finish(id: Int, canceled: Boolean = false, ink: Boolean = true): ContactResult {
+        val c = live.remove(id) ?: return ContactResult.MISSING
+        val result = classify(c, canceled, ink)
         // only a mark that was really written may keep blocking other contacts
-        if (!kept) live.values.forEach { if (it.by === c) it.by = null }
-        return kept
+        if (result != ContactResult.KEPT) live.values.forEach { if (it.by === c) it.by = null }
+        return result
     }
 
-    private fun accept(c: Contact, canceled: Boolean, ink: Boolean): Boolean {
-        if (canceled || c.palm || !confirmed(c)) return false
-        if (!ink) return true
+    private fun classify(c: Contact, canceled: Boolean, ink: Boolean): ContactResult {
+        if (canceled) return ContactResult.CANCELED
+        if (c.palm) return ContactResult.PALM
+        if (!confirmed(c)) return ContactResult.WEAK
+        if (!ink) return ContactResult.KEPT
         val strayTap = c.travel < 6 && recent.none {
             c.x > it[0] - 80 && c.x < it[2] + 80 && c.y > it[1] - 80 && c.y < it[3] + 80
         }
-        if (strayTap) return false
+        if (strayTap) return ContactResult.STRAY_TAP
         recent.addLast(floatArrayOf(c.left, c.top, c.right, c.bottom))
         if (recent.size > 30) recent.removeFirst()
-        return true
+        return ContactResult.KEPT
     }
 
     /** Screen coordinates changed (rotation): old writing positions no longer apply. */

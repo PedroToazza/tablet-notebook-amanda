@@ -32,7 +32,7 @@ class Stroke(val color: Int, val width: Float, val points: ArrayList<PointF> = A
 
 private class Op(val added: List<Stroke>, val removed: List<Stroke>)
 
-class PadView(context: Context) : View(context) {
+class PadView @JvmOverloads constructor(context: Context, private val test: WritingTest? = null) : View(context) {
     val engine = PalmRejectionEngine()
     val log = ArrayDeque<String>()
     var tool = Tool.PEN
@@ -44,6 +44,7 @@ class PadView(context: Context) : View(context) {
     private var cache: Bitmap? = null
     private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
     private var guardOn = prefs.getBoolean("guard", false)
+    val guardEnabled get() = guardOn
     private var guardX = 0f // corner of the hand rest area, as fractions of the screen
     private var guardY = 0.6f
     private var dragId = -1
@@ -61,10 +62,27 @@ class PadView(context: Context) : View(context) {
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.INK; textSize = 22f }
 
-    init { load() }
+    init { if (test == null) load() }
+
+    fun resetTest() {
+        if (test == null) return
+        test.reset()
+        engine.reset()
+        engine.forget()
+        drawing.clear()
+        ignored.clear()
+        dragId = -1
+        strokes.clear()
+        cache = null
+        invalidate()
+    }
 
     private fun run(op: Op) { cache = null; strokes.removeAll(op.removed.toSet()); strokes.addAll(op.added) }
-    private fun commit(op: Op) { run(op); undoStack.add(op); redoStack.clear(); save() }
+    private fun commit(op: Op) {
+        run(op)
+        if (test != null) return
+        undoStack.add(op); redoStack.clear(); save()
+    }
     fun undo() {
         val op = undoStack.removeLastOrNull() ?: return
         run(Op(op.removed, op.added)); redoStack.add(op); save(); invalidate()
@@ -73,7 +91,11 @@ class PadView(context: Context) : View(context) {
         val op = redoStack.removeLastOrNull() ?: return
         run(op); undoStack.add(op); save(); invalidate()
     }
-    fun toggleGuard() { guardOn = !guardOn; prefs.edit().putBoolean("guard", guardOn).apply(); invalidate() }
+    fun toggleGuard() {
+        guardOn = !guardOn
+        if (test == null) prefs.edit().putBoolean("guard", guardOn).apply()
+        invalidate()
+    }
     private fun side() = if (width > height) "L" else "P" // one setting per orientation
     private fun cornerX() = (if (engine.rightHanded) guardX else 1 - guardX) * width
     private fun handleX() = cornerX().coerceIn(36f, maxOf(36f, width - 36f))
@@ -91,7 +113,7 @@ class PadView(context: Context) : View(context) {
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL ||
             (action == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex) == dragId)) {
             dragId = -1
-            prefs.edit().putFloat("gx" + side(), guardX).putFloat("gy" + side(), guardY).apply()
+            if (test == null) prefs.edit().putFloat("gx" + side(), guardX).putFloat("gy" + side(), guardY).apply()
         }
         invalidate()
     }
@@ -100,6 +122,7 @@ class PadView(context: Context) : View(context) {
     fun clear() { if (strokes.isNotEmpty()) commit(Op(emptyList(), strokes.toList())); invalidate() }
 
     private fun save() {
+        if (test != null) return
         val data = strokes.joinToString("\n") { s ->
             "${s.color};${s.width};" + s.points.joinToString(" ") { "${it.x},${it.y}" }
         }
@@ -130,19 +153,26 @@ class PadView(context: Context) : View(context) {
 
     private fun finish(id: Int, canceled: Boolean) {
         ignored.remove(id)
-        val keep = engine.lift(id, canceled, ink = id !in erasing && !diagnostics)
+        val result = engine.finish(id, canceled, ink = id !in erasing && !diagnostics)
+        test?.counters?.finish(id, result)
         val stroke = drawing.remove(id)
         val hit = erasing.remove(id)
-        if (!keep) return
+        if (result != ContactResult.KEPT) return
         if (stroke != null) commit(Op(listOf(stroke), emptyList()))
         if (!hit.isNullOrEmpty()) commit(Op(emptyList(), hit.toList()))
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val action = e.actionMasked
+        test?.record(e, height)
         if (guardOn && action == MotionEvent.ACTION_DOWN && hypot(e.x - handleX(), e.y - guardY * height) < 48f)
             dragId = e.getPointerId(0)
-        if (dragId >= 0) { dragGuard(e); return true }
+        if (dragId >= 0) {
+            test?.counters?.blockAll()
+            if (action != MotionEvent.ACTION_MOVE) test?.refresh()
+            dragGuard(e)
+            return true
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             requestUnbufferedDispatch(e); engine.reset(); drawing.clear(); erasing.clear(); ignored.clear()
         }
@@ -158,6 +188,7 @@ class PadView(context: Context) : View(context) {
                     (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
                 if (inGuard(x, y) && ignored.add(id)) {
                     // a hand that enters the rest area is dropped entirely
+                    test?.counters?.block(id)
                     drawing.remove(id); erasing.remove(id); engine.lift(id, true)
                 }
                 if (id in ignored) continue
@@ -177,6 +208,7 @@ class PadView(context: Context) : View(context) {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> finish(e.getPointerId(e.actionIndex), canceled)
             MotionEvent.ACTION_CANCEL -> for (i in 0 until e.pointerCount) finish(e.getPointerId(i), true)
         }
+        if (action != MotionEvent.ACTION_MOVE) test?.refresh()
         invalidate()
         return true
     }
@@ -185,6 +217,7 @@ class PadView(context: Context) : View(context) {
         zoom = w / 1200f; cache = null
         guardX = prefs.getFloat("gx" + side(), 0f); guardY = prefs.getFloat("gy" + side(), 0.6f)
         engine.forget()
+        if (test != null && oldW > 0 && oldH > 0) resetTest()
         if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
     }
 
@@ -198,6 +231,7 @@ class PadView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         c.drawColor(Theme.CREAM)
+        test?.draw(c, width, height)
         val pending = erasing.filterKeys { !engine.isPalm(it) }.values.flatten().toSet()
         if (erasing.isEmpty()) {
             // finished strokes come from a bitmap, so a full page does not slow the pen down

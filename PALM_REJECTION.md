@@ -1,28 +1,23 @@
 # Rejeição de palma
 
-## Dados do Lenovo TB311FU (Android SDK 36)
-Caneta e mão chegam como dedo. Pressão sempre 1, orientação 0. A área satura em ~11,8 px nos dois casos.
-Área grande não identifica a palma neste aparelho.
+## Lenovo TB311FU
+Nas quatro coletas, caneta capacitiva e mão chegaram como dedo com pressão 1. A orientação e o máximo de touchMajor não separam bem as duas. A área de contato pode chegar a cerca de 11,8 px nos dois casos. A palma também produz muitos contatos pequenos. A hipótese de supressão de toques antes do app continua em investigação. Ver medições e tentativas descartadas em [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
-## Regras
-1. Contato que nunca atinge 75% da área da caneta (11,3 px) é descartado ao levantar.
-2. Entre contatos simultâneos, vence o mais acima e à esquerda (destro) ou à direita (canhoto).
-3. Contato parado há mais de 0,7 s não vence um em movimento.
+## Regras que estão no código
+1. PadView trata a alça do Apoio antes do motor. Quando o primeiro toque começa perto da alça, o arraste consome a sequência até esse ponteiro sair. Um contato que entra no canto protegido perde o traço inteiro e permanece ignorado até levantar.
+2. Para dedo, o maior touchMajor deve alcançar 62% de 11,3 px (7,006 px). Caneta e borracha nativas são confirmadas diretamente. Um contato identificado pelo sistema como palma fica excluído.
+3. Entre confirmados concorrentes, a caneta nativa tem prioridade. Para destros, vence o menor x + y. Para canhotos, o menor −x + y. Contato com pelo menos 700 ms e deslocamento máximo de até 15 px perde prioridade diante de um móvel.
+4. O perdedor fica oculto. Se o vencedor for descartado enquanto o perdedor ainda estiver ativo, o motor libera o perdedor. Não recupera um traço que já terminou.
+5. Em escrita normal, movimento menor que 6 px só passa na vizinhança de um dos últimos 30 traços aceitos (caixa expandida em 80 px em cada direção). Borracha e Diagnóstico pulam esta regra. Cancelamentos do sistema descartam o contato.
 
-## Replay da coleta inicial
-Só caneta: 41 de 41 traços mantidos. Só palma: 20 de 25 descartados. Ambos: 59 de 84 descartados, palavras preservadas na inspeção visual.
-As regras foram criadas com estes mesmos dados; falta validar com nova coleta.
+## Como interpretar o teste
+Em **Testar escrita**, os riscos azuis representam amostras entregues à PadView para contatos iniciados na faixa. Grafite representa a escrita, que ainda pode desaparecer ao levantar. A decisão final está em **Aceitos**. O contador mede inícios de contato, sem identificação física da ponta. Um único risco pode gerar mais de um contato. Um dedo ou a palma dentro da faixa também conta.
 
-## Limites
-Um toque isolado e forte da mão é indistinguível da caneta.
+- **Apoio** inclui a alça e a área protegida. **Palma** inclui a competição entre contatos e a classificação do sistema.
+- **Fracos** ficaram abaixo do limiar. **Pontos isolados** falharam na vizinhança. **Cancelados** incluem cancelamento do Android ou uma sequência interrompida pelo próximo início.
+- **Sem registro**, se aparecer, indica que o motor não tinha o contato ao terminar. Nenhum motivo é inferido para uma tentativa que não gerou um início dentro da faixa.
 
-## Segunda coleta (0.2)
-Nenhum traço de escrita registrado foi descartado na inspeção visual. Passavam pontos soltos da mão.
-Regra nova: toque sem movimento só vale perto de escrita recente.
-Relato "a caneta não escreve ao voltar": não explicado pelo registro. Verificar com "Local do ponteiro" do Android.
+## Regressão
+Use o pacote privado fora do Git. Na base `f46533f`, o primeiro replay mantém 41/41 só caneta, 6/25 só palma e 23/84 mistos. O segundo mantém 107. A coleta mista e a segunda não rotulam a ponta individualmente. Inspecione as imagens de escrita e pontos, além das contagens.
 
-## Correção 0.4
-Um contato só continua bloqueando outros se a marca dele for aceita. A área de apoio ignora toques iniciados na parte de baixo da tela.
-
-## Filtro de palma do Android (TB311FU)
-Ativado via device_config, ficou instável (resolução 0, contadores negativos, muitos cancelamentos). Não usar.
+Os scripts históricos são aproximações. A primeira coleta não traz actionIndex e o replay marca como perdido um contato ocultado mesmo se voltar depois. O segundo replay trata ACTION_CANCEL, mas não interpreta FLAG_CANCELED sozinho. Nenhum dos dois reproduz a interface do Apoio. O CSV do Diagnóstico filtra o Apoio, registra a marca de palma antes de resolve e desliga a regra de ponto isolado. Não use esse CSV como referência completa da escrita normal.

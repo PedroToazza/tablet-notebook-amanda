@@ -7,7 +7,11 @@ App Android nativo (Kotlin) de estudos, offline, para o tablet Lenovo Tab TB311F
 2. `PROJECT_CONTEXT.md`: requisitos, decisões, medições do tablet.
 3. `ROADMAP.md`: ordem e critérios de conclusão.
 4. `SKILLS_MIGRATION.md`: modos de trabalho.
-`PALM_REJECTION.md`, `TESTING.md`, `ARCHITECTURE.md` e `CLAUDE.md` são antigos e têm trechos desatualizados. Em conflito, vale `PROJECT_*.md` e o código.
+Para retomar com pouco contexto, comece pelo status. Consulte as seções relevantes dos demais arquivos. `PALM_REJECTION.md`, `TESTING.md` e `ARCHITECTURE.md` detalham a fase atual. Confira o código e os resultados antes de tratar um relato como causa confirmada.
+
+## Continuidade entre sessões
+- A cada mudança relevante, atualize `PROJECT_STATUS.md` com evidência, pendência e próxima ação. Registre decisões duradouras em `PROJECT_CONTEXT.md`, mudanças de etapa em `ROADMAP.md` e alterações no fluxo das skills em `SKILLS_MIGRATION.md`.
+- Evite duplicar histórico e saídas de comandos. Verifique branch, diff, CI e release no início da sessão. Nunca deduza teste físico a partir de um build.
 
 ## Comunicação com o usuário
 - Responder em português. Pediu o modo "caveman": frases curtas, sem enrolação. Documentos, commits, avisos de segurança e tutoriais em texto normal.
@@ -42,10 +46,9 @@ Requisitos: JDK 17, Android SDK 35, **Gradle 8.9 instalado** (não há Gradle Wr
     gradle testDebugUnitTest          # testes
     gradle lintDebug                  # lint
     gradle assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
-    adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-Esses comandos só foram executados no GitHub Actions (runs 1–6 verdes). APK local sai com outra assinatura e não atualiza o instalado pelo Releases: não instale por cima nem desinstale sem avisar que apaga as anotações.
+Testes, lint e montagem do APK também foram executados no notebook. O APK local de depuração usa outra assinatura. No tablet com anotações, atualize pelo APK assinado do GitHub Releases. Desinstalar apaga as anotações.
 
 Entrega normal: push em `dev` → Actions → release `v0.1.N` automática → usuário baixa o APK em
 https://github.com/PedroToazza/tablet-notebook-amanda/releases
-Todo push em `dev`/`main` publica release, inclusive só de documentos.
+Push em `dev`/`main` dispara o workflow, inclusive só de documentos. Com CI verde e assinatura configurada, publica release. Agrupe a documentação na entrega autorizada.

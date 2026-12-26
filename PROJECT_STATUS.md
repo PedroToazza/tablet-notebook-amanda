@@ -1,70 +1,27 @@
-# Status (26/12/2026)
+# Status do Amanda Notebook · 26/12/2026
 
-## Versão
-- `dev` em `f46533f` + commit desta documentação. Actions run 6 verde; release `v0.1.6` publicada [C].
-- [P] Não há relato de que a v0.1.6 foi instalada ou testada.
-- `main` só tem o commit inicial.
+## Retomar aqui
+- Fase 2. A prioridade é voltar a escrever com a palma inteira apoiada, **sem depender de luva**. Cadernos e PDF aguardam.
+- Base pública da migração em `dev` com a v0.1.6 (`f46533f`, CI 6 verde). O bundle `c161adb` acrescentou somente os cinco documentos. A versão seguinte inclui **⋯ → Testar escrita**. Conferir a tag efetiva em [Releases](https://github.com/PedroToazza/tablet-notebook-amanda/releases) e o commit em [Actions](https://github.com/PedroToazza/tablet-notebook-amanda/actions/workflows/build.yml?query=branch%3Adev). `main` permanece no commit inicial.
+- Relato do usuário em 26/12, versão instalada e orientação não confirmadas. Sem a mão, todos os riscos saíram. **Com a mão inteira apoiada, nenhum risco sai. Com apoio parcial, começa e depois para.** Ao apoiar durante a linha, pode seguir por um trecho e falhar ao levantar só a ponta e voltar a encostá-la. O trecho escrito fica. Não interpretar como atraso inicial.
+- A causa segue aberta. Houve relato anterior de falta de sinal também no “Local do ponteiro”. Isso não prova que o controlador suprimiu cada tentativa. A alça do Apoio captura a sequência inteira, e entrar na região protegida descarta o traço inteiro. O CSV antigo não vê esses casos.
 
-## Próxima tarefa (exata)
-1. Pedir ao usuário que instale a última release e valide, na vertical **e** na horizontal: botões todos visíveis; ligar **Apoio**, arrastar a bolinha e escrever; girar e conferir texto e ajuste; borracha, desfazer, ▲ ▼; fechar e reabrir.
-2. Corrigir o que falhar e ajustar a área de apoio conforme o retorno (disse que ficou boa, "talvez ajustar").
-3. Só então iniciar **cadernos com várias páginas e papel pautado/quadriculado** (fase 3 do ROADMAP). Antes de gravar o novo formato, migrar `pagina.txt` como primeira página.
+## Próxima tarefa
+1. Seguir [o teste curto](TESTING.md) no Lenovo. Com Apoio desligado, comparar dez riscos sem mão, com apoio parcial e com a palma inteira. Em cada série registrar **Inícios na faixa**, **Aceitos**, motivos e interrupções. Repetir com Apoio se houver diferença. Anotar orientação e versão.
+2. Se faltarem inícios, comparar o mesmo gesto com “Local do ponteiro” e conferir se a ponta começa dentro da faixa. Se houver azul sem grafite, investigar o motivo contado no app. Se a linha azul parar, conferir se o contato termina ou se faltam movimentos. Não reduzir limiares às cegas.
+3. Validar barra, Apoio, rotação, ferramentas, rolagem e persistência em ambas as orientações. Só depois iniciar cadernos, migrando `pagina.txt` como primeira página.
 
-O último pedido de funcionalidade foi: ajustar o apoio, fazer tudo funcionar nas duas orientações e "daí partimos para as funcionalidades". Depois veio só esta migração.
+## Evidência
+- A tela de teste usa uma PadView temporária, com as regras da caneta normal. Conta antes do Apoio e mostra decisões finais. Não grava a página, preferências de teste ou CSV. **Ainda sem validação física da nova tela.**
+- Localmente, JDK 17, Gradle 8.9 e SDK 35. Passaram 11 testes JUnit (6 do motor e 5 de contagem e motivos), lint e montagem do APK. Um teste separado em Robolectric simulou os dois formatos de tela, mão mantida, reutilização da ponta, cancelamento, Apoio e preservação do arquivo e das preferências. Simulação fora do projeto, sem nova dependência no app.
+- As três imagens dos replays antigos ficaram idênticas às da base, com inspeção visual. Coleta 1 manteve 41/41 só caneta, 6/25 só palma, 23/84 mistos. Coleta 2 manteve 107 contatos, sem rótulos individuais. Ver [limitações](PALM_REJECTION.md).
+- Instalação, exportação CSV, salvamento simples e desfazer já tinham retorno positivo. A versão antiga do Apoio por porcentagem agradou. Falta confirmar o canto arrastável, ambas as orientações, canhoto, borracha e marca-texto com mão apoiada e fluidez.
 
-## Concluído (compila e passa no CI; validação no tablet varia)
-| Item | Validado pelo usuário? |
-|---|---|
-| Instalação por APK e release automática | Sim |
-| Diagnóstico e exportação CSV | Sim |
-| Caneta, salvamento e desfazer (v0.1.2) | Sim ("o que não falei funciona"), exceto palma, borracha e marca-texto com mão apoiada |
-| Rejeição por posição | Parcial: funciona muitas vezes |
-| Área de apoio | "Ficou boa" na versão por porcentagem |
-| Canto arrastável, barra em linhas, três ferramentas, menu ⋯ (v0.1.6) | Não |
-| Rotação e ▲ ▼ | Não confirmado |
-| Redução de atraso (cache e predição) | Sem retorno |
+## Pendências técnicas
+- Página única. Sem biblioteca, PDF, backup, perfis, zoom livre ou calibração. A horizontal amplia a página e mostra menos conteúdo. Rolagem por botões.
+- Pontos isolados longe da escrita são descartados. A memória de proximidade usa pixels e não acompanha rolagem, limpeza ou desfazer. Toques fortes da mão podem passar.
+- Cache recriado a cada operação, borracha por amostras, serialização na thread da interface, leitura síncrona e falhas de arquivo silenciosas. Formato sem versão.
+- Faltam o modelo exato da caneta, registros sincronizados de cada tentativa falha e a transcrição original do Claude. Não repetir o filtro de palma do Android, que piorou os cancelamentos.
 
-## Parcial
-- Escrita: um tipo de caneta, marca-texto, borracha por traço, 4 cores, 3 espessuras. Sem pressão, zoom livre, laço ou formas.
-- Página única, sem biblioteca, PDF, calibração, perfis, modos, sensibilidade, backup, latência/FPS, JSON, menu de desenvolvedor completo.
-- Canhoto implementado e só testado em unidade.
-
-## Bugs e limitações conhecidos
-1. **Caneta não detectada com a mão apoiada** (principal). O toque não chega ao Android. [C pelo "Local do ponteiro"; causa no controlador é H]. Sem solução no app.
-2. Raro: toque chega e não risca, ao reposicionar a mão. Não isolado nos registros [H: toque curto e fraco].
-3. Toque forte e isolado da palma é aceito (6 de 25 na coleta só-palma).
-4. Ponto isolado longe da escrita é descartado de propósito (inclui o primeiro ponto de uma página vazia).
-5. Horizontal mostra bem menos página (ampliação 1,6×); rolagem só por botões.
-6. O log só grava com **Diagnóstico** ligado, e esse modo muda a regra de ponto solto.
-
-### Achados em leitura do código (não reproduzidos no tablet)
-- Cada traço confirmado invalida o cache: aloca bitmap de tela cheia e redesenha todos os traços.
-- `save()` monta o texto de todos os traços na thread de UI; `load()` é síncrono.
-- Com borracha ativa, todos os traços são redesenhados a cada quadro; o teste da borracha olha pontos, não segmentos.
-- Alça do apoio (raio 48 px) pode capturar um toque de escrita ou da mão.
-- Falha ao salvar ou carregar é silenciosa; formato sem versão.
-
-## O que já foi tentado sem resolver o bug principal
-Regra por área; regra por posição; liberar bloqueios; limiar 0,75→0,62; tela cheia e exclusão de gestos; área de apoio; filtro de palma do Android (piorou e foi desfeito). Sugerido e **sem resultado relatado**: meia grossa com furos como luva de teste, depois luva de desenho.
-
-## Testes e ferramentas
-- CI: `testDebugUnitTest lintDebug assembleDebug` (verde).
-- Dados reais fora do repositório, no pacote `amanda-dados-privados.zip` entregue ao usuário (ver `LEIA-ME.md` dele). Linha de base em `f46533f`: coleta 1 mantém 41/41 traços só-caneta, 6/25 só-palma, 23/84 no misto; coleta 2 mantém 107 contatos.
-- A coleta 2 não tem rótulo por traço: comparar imagens.
-
-## Ambiente do usuário
-- Repositório em `%USERPROFILE%\tablet-notebook-amanda`. A cópia local ficou na `main`: rodar `git fetch origin`, `git switch dev`, `git pull`.
-- As entregas anteriores eram arquivos `.bundle` porque o assistente não tinha acesso de escrita. O Codex com o git do usuário pode dispensar isso.
-- Pode ter sobrado um clone em `C:\Windows\System32` [H].
-- `adb` em `%USERPROFILE%\Downloads\platform-tools-latest-windows\platform-tools`.
-- Lembrar de desligar "Depuração USB" e "Local do ponteiro" se não estiverem em uso.
-- O usuário guarda `assinatura-SECRETA.txt`. Perder a chave impede atualizar sem desinstalar. Não pedir nem commitar.
-
-## Documentos antigos desatualizados
-- `TESTING.md`: cita o botão "Teste", removido.
-- `PALM_REJECTION.md`: cita 75% (vigente 62%) e regras anteriores.
-- `ARCHITECTURE.md`: descreve a fase 1.
-- `CHANGELOG.md`: numeração 0.x fora de ordem e diferente das releases `v0.1.N`.
-
-## Não recuperável
-Transcrição integral das conversas e saídas antigas de ferramentas; marca e modelo da caneta; se o teste da meia foi feito; quantos toques foram de fato feitos na gravação bruta com mão apoiada; estado atual do tablet e do PC.
+## Ambiente
+Checkout em `%USERPROFILE%\tablet-notebook-amanda`, branch `dev`. Há outra cópia antiga em System32, sem uso. Os arquivos privados e o ambiente portátil ficam fora do Git. Não instalar o APK local sobre o do Releases. Usar o APK assinado da release para atualizar sem apagar notas.

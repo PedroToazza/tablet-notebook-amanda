@@ -7,6 +7,7 @@ Marcas: **[C]** confirmado (dado, código ou relato), **[H]** hipótese, **[P]**
 - [C] Aparelho: Lenovo Tab TB311FU ("Lenovo Tab 10"), Android SDK 36, tela 1920×1200, caneta de toque de terceiros. Quem usa é destro.
 - [C] Experiência: bem simples e fácil; cores não chamativas, mas não preto e branco. Escolhido: verde suave e creme, barra no topo.
 - [C] Quer rejeição de palma "quase 100%", como a nativa, justamente porque o tablet não a oferece para essa caneta.
+- [C] Em 26/12, o usuário confirmou que deseja escrever com a mão apoiada sem depender de luva. Priorizar a retomada de traços com a mão já encostada.
 - [C] Inspirações: Goodnotes, Notability, Notewise, Samsung Notes, Flexcil, Noteshelf, Nebo.
 - Repositório: https://github.com/PedroToazza/tablet-notebook-amanda (público).
 
@@ -40,17 +41,19 @@ Um módulo `app`, sem bibliotecas em execução (só JUnit em teste). Kotlin 2.0
 | `PadView.kt` | Toque, área de apoio, desenho, predição, cache, desfazer, salvamento, log; `Theme`, `Tool`, `Stroke` |
 | `PalmRejectionEngine.kt` | Classificação, Kotlin puro |
 | `FlowLayout.kt` | Barra que quebra em linhas |
-| `PalmRejectionEngineTest.kt` | 6 testes |
+| `WritingTest.kt` e `WritingTestCounters.kt` | Tela temporária e contagem por ID dos contatos iniciados na faixa, antes do Apoio |
+| `PalmRejectionEngineTest.kt` e `WritingTestCountersTest.kt` | 11 testes unitários |
 
 - Coordenadas: a página tem 1200 unidades de largura; `zoom = larguraDaView/1200`; rolagem vertical em `offset`. O motor de palma recebe **pixels de tela**.
 - Salvamento: `filesDir/pagina.txt`, `AtomicFile`, uma linha por traço `cor;largura;x,y x,y ...`, sem versão. Uma única página.
 - Preferências: SharedPreferences `app` (`right`, `guard`, `gxP/gyP`, `gxL/gyL`). Cor, ferramenta, espessura, rolagem e desfazer não persistem.
+- **Testar escrita** usa outra PadView, sem ler ou gravar a página. Os ajustes temporários de Apoio não são salvos. O motor devolve o motivo da decisão mantendo a API booleana para os replays. O antigo **Diagnóstico** continua separado.
 
 ### Regra de palma vigente
 1. Guardas de `PadView`: contato que toca a área de apoio é ignorado por inteiro; a alça da área captura o arraste.
 2. Contato precisa atingir `0,62 × 11,3 px` de área para valer.
 3. Entre simultâneos, vence o de menor `x+y` (destro) ou `-x+y` (canhoto); stylus nativa vence sempre. Contato parado há mais de 700 ms (deslocamento ≤15 px) não vence um em movimento.
-4. Quem perde fica oculto; volta se o vencedor for descartado.
+4. Quem perde fica oculto. Se ainda estiver em contato quando o vencedor for descartado, pode voltar.
 5. Ponto sem movimento (<6 px) só vale a até 80 px das caixas dos últimos 30 traços. Desligado na borracha e no Diagnóstico.
 6. Cancelamento do Android (`FLAG_CANCELED`, `ACTION_CANCEL`) descarta.
 
@@ -63,6 +66,7 @@ Os limiares são em pixels e calibrados só neste tablet.
 - Driver `himax-touchscreen`: 10 slots; X 0–11999, Y 0–19199; TOUCH_MAJOR, WIDTH_MAJOR e PRESSURE 0–200; resolução 0. Pressão bruta sempre 200 no toque (inútil). Área bruta da caneta 87–104 em toques curtos; palma forte 7–91, quase sempre 15–40. A tela não mostra a palma como área grande.
 - Fabricante (PSREF, https://psref.lenovo.com/Product/LenovoTablets/Lenovo_Tab): aceita só caneta passiva; 60 Hz.
 - **Com a mão apoiada, muitas vezes a caneta não aparece nem no "Local do ponteiro" do Android** (relato). [H] O controlador da tela suprime os toques. Nenhum ajuste no app recupera toque não entregue.
+- Em 26/12, sem mão, todos os riscos saíram. Com a mão inteira apoiada, nenhum saiu. Com apoio parcial a escrita começou e depois parou. [C por relato] Versão e orientação não confirmadas. A ausência de registros no CSV antigo não localiza a falha, pois o Apoio é processado antes do log.
 - Filtro de palma do Android (`UnwantedInteractionBlocker`): vem desligado. Ligado com `device_config put input_native_boot palm_rejection_enabled 1`: resolução 0, muitos cancelamentos (16 contra 3), contador de dedos negativo. Foi desfeito e o tablet reiniciado. Não usar.
 - "Escrita à mão com stylus" (opção de desenvolvedor) não afeta: a caneta não é stylus para o sistema.
 

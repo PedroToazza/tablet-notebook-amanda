@@ -1,45 +1,23 @@
-# Skills
+# Modos de trabalho no Codex
 
-Codex lê skills em `.agents/skills/<nome>/SKILL.md` (no repositório) ou `$HOME/.agents/skills`, com `name` e `description` no cabeçalho. Fonte: https://developers.openai.com/codex/skills (confira, pode mudar). Nenhuma pasta foi criada no repositório; copie o que quiser adotar.
+Adaptações locais em `.agents/skills/`. Cada uma contém `SKILL.md` e metadados de interface. A fonte da migração foi a descrição do uso com Claude. Os plugins originais não estavam no ZIP. Não foi preciso instalar plugins globais.
 
-## Usadas neste projeto
+| Skill | Uso no projeto |
+|---|---|
+| [caveman](.agents/skills/caveman/SKILL.md) | Respostas breves em português. Preservar precisão, segurança e instruções completas. Respeitar “normal mode” e “stop caveman”. |
+| [brainstorming](.agents/skills/brainstorming/SKILL.md) | Confirmar o desenho de funcionalidades novas, como cadernos e PDF, com uma pergunta relevante de cada vez. Pular em ajustes pequenos ou execução direta. |
+| [systematic-debugging](.agents/skills/systematic-debugging/SKILL.md) | Localizar a falha entre a entrega do evento, o Apoio, o motor e a gravação. Reproduzir antes de ajustar. |
+| [verification-before-completion](.agents/skills/verification-before-completion/SKILL.md) | Distinguir teste local, CI, release e confirmação no Lenovo. Conferir dados privados e contexto. |
 
-### caveman (plugin instalado pelo usuário)
-- **Finalidade:** respostas curtíssimas sem perder conteúdo técnico. Pedida pelo usuário no primeiro pedido; continua ativa até ele dizer "normal mode" ou "stop caveman".
-- **Dependências:** nenhuma.
-- **Adaptação** (`.agents/skills/caveman/SKILL.md`):
+As duas primeiras reproduzem os modos usados antes. As duas últimas aplicam os princípios recomendados para depuração e verificação. Os quatro arquivos passaram no validador de skills do Codex.
 
-```
----
-name: caveman
-description: Respostas curtas em português. Usar quando o usuário pedir caveman ou brevidade, até pedir o modo normal.
----
-Fale curto. Corte saudações, enrolação e narração de ferramentas. Mantenha termos, números, comandos e negações exatos.
-Clareza vence compressão. Texto normal em avisos de segurança, ações irreversíveis, tutoriais de vários passos, código, commits e documentos.
-```
+## Continuidade
+Para poupar contexto, começar por AGENTS.md e PROJECT_STATUS.md. Ler decisões, histórico e registros detalhados sob demanda. Registrar a decisão e a próxima evidência necessária, sem transcrições. Se o agente não carregar skills automaticamente, os links acima permitem a leitura direta.
 
-### brainstorming (plugin "superpowers")
-- **Finalidade:** entender o que o usuário quer e aprovar o desenho antes de criar algo novo.
-- **Como foi usada:** consultada no início. A fase 1 foi feita direto porque o prompt mandava começar; o design foi definido com três perguntas (paleta, barra, mão).
-- **Adaptação:** antes de cadernos e PDF, apresentar em poucas linhas o entendimento e o desenho, com 1 pergunta por vez, e esperar o "sim". Pular para correções pequenas ou quando ele pedir para fazer direto. A skill original exige ainda plano escrito (`writing-plans`) e documento em `docs/superpowers/specs/`.
-- **Dependências:** o plugin completo é opcional. [H] Há distribuição do superpowers para Codex; verificar antes de instalar.
+## Opcionais
+Planejamento, execução em etapas e TDD são úteis em mudanças grandes. Não foi definido um mínimo obrigatório de cobertura de 80%. Design, acessibilidade e geração de PDFs de teste ficam para as etapas correspondentes. As ferramentas de PDF para agentes não são dependências do app.
 
-## Disponíveis no ambiente anterior e **não** aplicadas
-| Skill | Utilidade futura | No Codex |
-|---|---|---|
-| systematic-debugging, verification-before-completion | Próximos bugs de toque | Adotar o princípio: causa com evidência antes de corrigir; rodar verificação antes de dizer "feito" |
-| test-driven-development, writing-plans, executing-plans | Cadernos e PDF | Opcionais |
-| core-rules (do usuário) | Segurança, zero regressão, TDD, 80% de cobertura, funções curtas, sem números mágicos | [P] O código atual não segue tudo (sem TDD; limiares fixos; linhas densas). Perguntar antes de tornar obrigatório |
-| token-lean (do usuário) | Economizar contexto | Buscas pontuais, saídas curtas |
-| frontend-design, design-critique, ux-copy, accessibility-review | Design definitivo | Usar na fase 8 |
-| pdf | Gerar PDFs de teste | Não é o motor de PDF do app |
-
-## Ferramentas usadas fora de skills
-| Ferramenta | Uso | No Codex |
-|---|---|---|
-| Git, GitHub Actions | Versão, build, release | Igual |
-| kotlinc 2.0.21 | Testar o motor sem Android | `gradle testDebugUnitTest` ou kotlinc |
-| `android.jar` 34 (repositório Sable/android-platforms) | Checar compilação sem SDK | Desnecessário com o SDK oficial |
-| Python 3 + Pillow | Desenhar traços reproduzidos | Igual (scripts no pacote privado) |
-| adb (`getevent`, `dumpsys input`, `device_config`) | Diagnóstico do tablet | Comandos em PROJECT_CONTEXT; o usuário executa |
-| Busca web | Especificações e documentação | Usar antes de afirmar fatos que mudam |
+## Ferramentas
+- JDK 17, Gradle 8.9 e SDK 35 para a verificação local e CI. Não há Wrapper.
+- Kotlin 2.0.21, Python 3 e Pillow para os replays no pacote privado. Rodar fora do Git e inspecionar as três imagens.
+- ADB opcional para diagnóstico. Ver TESTING.md. A publicação por push em dev gera uma release pública quando a assinatura está disponível.

@@ -37,7 +37,8 @@ class MainActivity : Activity() {
         button("▼") { pad.scrollPage(0.6f) }
         button("⋯") {
             val menu = PopupMenu(this@MainActivity, this)
-            listOf("Limpar página", hand(), "Diagnóstico", "Exportar CSV").forEachIndexed { n, t -> menu.menu.add(0, n, n, t) }
+            listOf("Limpar página", hand(), "Diagnóstico", "Exportar CSV", getString(R.string.test_title))
+                .forEachIndexed { n, t -> menu.menu.add(0, n, n, t) }
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     0 -> pad.clear()
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
                         prefs.edit().putBoolean("right", pad.engine.rightHanded).apply()
                     }
                     2 -> pad.diagnostics = !pad.diagnostics
+                    4 -> showWritingTest(pad.engine.rightHanded)
                     else -> startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("text/csv").putExtra(Intent.EXTRA_TITLE, "toques-${System.currentTimeMillis()}.csv"), 1)
                 }
