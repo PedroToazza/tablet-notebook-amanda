@@ -11,3 +11,5 @@
 - Rotação e rolagem, menos atraso, apoio mais firme, teste guiado.
 ## 0.6
 - Aceita toques mais leves (62% da área da caneta); no Diagnóstico nenhum ponto isolado é descartado.
+## 0.7
+- Área de apoio arrastável, salva por orientação; barra que quebra em linhas; ferramentas separadas; menu com opções extras.

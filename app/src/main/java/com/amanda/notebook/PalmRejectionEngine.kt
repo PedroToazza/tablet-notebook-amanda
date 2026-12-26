@@ -72,5 +72,8 @@ class PalmRejectionEngine(var penBaseline: Float = 11.3f, var rightHanded: Boole
         return true
     }
 
+    /** Screen coordinates changed (rotation): old writing positions no longer apply. */
+    fun forget() = recent.clear()
+
     fun reset() = live.clear()
 }

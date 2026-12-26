@@ -39,11 +39,14 @@ class PadView(context: Context) : View(context) {
     var color = Theme.INK
     var penWidth = 4f
     var diagnostics = false
-    var label = "" // guided test step; empty = no test
     private var zoom = 1f
     private var offset = 0f // page scroll, in page units
     private var cache: Bitmap? = null
-    var guard = 0f // fraction of the page, from the bottom, ignored for the resting hand
+    private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private var guardOn = prefs.getBoolean("guard", false)
+    private var guardX = 0f // corner of the hand rest area, as fractions of the screen
+    private var guardY = 0.6f
+    private var dragId = -1
     private val ignored = HashSet<Int>()
 
     private val strokes = ArrayList<Stroke>()
@@ -70,7 +73,30 @@ class PadView(context: Context) : View(context) {
         val op = redoStack.removeLastOrNull() ?: return
         run(op); undoStack.add(op); save(); invalidate()
     }
-    fun scrollPage(delta: Float) { offset = (offset + delta).coerceAtLeast(0f); cache = null; invalidate() }
+    fun toggleGuard() { guardOn = !guardOn; prefs.edit().putBoolean("guard", guardOn).apply(); invalidate() }
+    private fun side() = if (width > height) "L" else "P" // one setting per orientation
+    private fun cornerX() = (if (engine.rightHanded) guardX else 1 - guardX) * width
+    private fun handleX() = cornerX().coerceIn(36f, maxOf(36f, width - 36f))
+    private fun inGuard(x: Float, y: Float) = guardOn && y > guardY * height &&
+        if (engine.rightHanded) x > cornerX() else x < cornerX()
+
+    private fun dragGuard(e: MotionEvent) {
+        val i = e.findPointerIndex(dragId)
+        if (i >= 0) {
+            val fx = e.getX(i) / width
+            guardX = (if (engine.rightHanded) fx else 1 - fx).coerceIn(0f, 0.8f)
+            guardY = (e.getY(i) / height).coerceIn(0.2f, 0.92f)
+        }
+        val action = e.actionMasked
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL ||
+            (action == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex) == dragId)) {
+            dragId = -1
+            prefs.edit().putFloat("gx" + side(), guardX).putFloat("gy" + side(), guardY).apply()
+        }
+        invalidate()
+    }
+
+    fun scrollPage(screens: Float) { offset = (offset + screens * height / zoom).coerceAtLeast(0f); cache = null; invalidate() }
     fun clear() { if (strokes.isNotEmpty()) commit(Op(emptyList(), strokes.toList())); invalidate() }
 
     private fun save() {
@@ -114,6 +140,9 @@ class PadView(context: Context) : View(context) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val action = e.actionMasked
+        if (guardOn && action == MotionEvent.ACTION_DOWN && hypot(e.x - handleX(), e.y - guardY * height) < 48f)
+            dragId = e.getPointerId(0)
+        if (dragId >= 0) { dragGuard(e); return true }
         if (action == MotionEvent.ACTION_DOWN) {
             requestUnbufferedDispatch(e); engine.reset(); drawing.clear(); erasing.clear(); ignored.clear()
         }
@@ -127,7 +156,7 @@ class PadView(context: Context) : View(context) {
                 val major = if (now) e.getTouchMajor(i) else e.getHistoricalTouchMajor(i, h)
                 val down = i == e.actionIndex &&
                     (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
-                if (guard > 0 && y > height * (1 - guard) && ignored.add(id)) {
+                if (inGuard(x, y) && ignored.add(id)) {
                     // a hand that enters the rest area is dropped entirely
                     drawing.remove(id); erasing.remove(id); engine.lift(id, true)
                 }
@@ -138,7 +167,7 @@ class PadView(context: Context) : View(context) {
                 engine.update(id, e.getToolType(i), x, y, major, time)
                 drawing[id]?.add(px, py)
                 if (tool == Tool.ERASER) erase(id, px, py)
-                if (diagnostics || label.isNotEmpty()) log.addLast("$time,$action,${e.actionIndex},$id,${e.getToolType(i)},$x,$y,$major,${e.getSize(i)},${e.getPressure(i)},${e.pointerCount},${engine.isPalm(id)},${e.flags},$label,${e.getTouchMinor(i)},${e.getToolMajor(i)},${e.getToolMinor(i)},${e.getOrientation(i)}")
+                if (diagnostics) log.addLast("$time,$action,${e.actionIndex},$id,${e.getToolType(i)},$x,$y,$major,${e.getSize(i)},${e.getPressure(i)},${e.pointerCount},${engine.isPalm(id)},${e.flags},,${e.getTouchMinor(i)},${e.getToolMajor(i)},${e.getToolMinor(i)},${e.getOrientation(i)}")
                 if (log.size > 50000) log.removeFirst()
             }
             engine.resolve(time)
@@ -154,6 +183,8 @@ class PadView(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
         zoom = w / 1200f; cache = null
+        guardX = prefs.getFloat("gx" + side(), 0f); guardY = prefs.getFloat("gy" + side(), 0.6f)
+        engine.forget()
         if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, w, h))
     }
 
@@ -188,10 +219,13 @@ class PadView(context: Context) : View(context) {
             }
         }
         c.restore()
-        if (label.isNotEmpty()) c.drawText(label, 16f, 60f, text)
-        if (guard > 0) {
+        if (guardOn) {
             paint.style = Paint.Style.FILL; paint.color = 0x226F8F7F
-            c.drawRect(0f, height * (1 - guard), width.toFloat(), height.toFloat(), paint)
+            val top = guardY * height
+            if (engine.rightHanded) c.drawRect(cornerX(), top, width.toFloat(), height.toFloat(), paint)
+            else c.drawRect(0f, top, cornerX(), height.toFloat(), paint)
+            paint.color = Theme.SAGE
+            c.drawCircle(handleX(), top, 24f, paint) // drag to adjust
             paint.style = Paint.Style.STROKE
         }
         if (diagnostics) (drawing.keys + erasing.keys).forEach { id ->
